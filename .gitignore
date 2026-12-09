@@ -1,0 +1,6 @@
+# personal data / kisisel veriler
+*.bin
+*.csv
+node_modules/
+.claude/
+OKU.txt

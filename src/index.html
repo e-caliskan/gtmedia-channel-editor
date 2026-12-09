@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GTMedia Channel Editor – V8 Finder 2</title>
+<meta name="description" content="Online channel list editor for GTMedia V8 Finder 2 .bin files. GTMedia V8 Finder 2 uydu bulucu için çevrimiçi kanal listesi düzenleyici.">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="brand">📡 <span id="brandName">Channel Editor</span> <small>GTMedia V8 Finder 2</small></div>
+  <button id="btnOpen" class="btn primary">📂 Aç…</button>
+  <button id="btnSave" class="btn" disabled title="Açılan dosyanın üzerine yazar (Ctrl+S)">💾 Kaydet</button>
+  <button id="btnSaveAs" class="btn" disabled title="Başka bir dosyaya kaydet (Ctrl+Shift+S)">Farklı kaydet…</button>
+  <span class="sep"></span>
+  <button id="btnUndo" class="btn" disabled title="Ctrl+Z">↶ Geri al</button>
+  <button id="btnRedo" class="btn" disabled title="Ctrl+Y">↷ İleri al</button>
+  <span id="fileInfo" class="fileinfo"></span>
+  <select id="lang" class="btn lang" aria-label="Language / Dil"><option value="en">EN</option><option value="tr">TR</option></select>
+  <input type="file" id="file" accept=".bin,application/octet-stream" hidden>
+</header>
+<div id="banner" class="banner" hidden></div>
+<nav id="tabs" hidden>
+  <button data-tab="pg" class="tab"><span id="tabPg"></span> <b id="cPg"></b></button>
+  <button data-tab="sat" class="tab"><span id="tabSat"></span> <b id="cSat"></b></button>
+  <button data-tab="tp" class="tab"><span id="tabTp"></span> <b id="cTp"></b></button>
+  <button data-tab="fav" class="tab"><span id="tabFav"></span></button>
+</nav>
+<main id="main">
+  <section id="empty" class="empty">
+    <div class="drop">
+      <div class="big" id="dropBig"></div>
+      <div id="dropOr"></div>
+      <p class="hint" id="dropHint"></p>
+    </div>
+  </section>
+  <section id="work" hidden>
+    <div id="toolbar" class="toolbar"></div>
+    <div class="cols">
+      <div id="tableHost" class="tablehost"></div>
+      <aside id="detail" class="detail"></aside>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+<div id="modalRoot"></div>
+<script>
+const SCHEMA = /*SCHEMA*/;
+</script>
+<script>
+/*I18N*/
+</script>
+<script>
+/*CODEC*/
+</script>
+<script>
+/*CSV*/
+</script>
+<script>
+/*APP*/
+</script>
+</body>
+</html>
