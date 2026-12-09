@@ -149,6 +149,24 @@
     };
   }
 
+  /* New transponder record. Radio settings (22 kHz, tuner type) are copied from the
+   * closest existing one, preferably on the same satellite and polarization. */
+  var newUid = -1;
+  function addTp(db, t) {
+    var v = function (r, k) { return get(db.L, 'tp', r, k); };
+    var best = null, score = Infinity, maxId = 0;
+    db.tp.forEach(function (r) {
+      maxId = Math.max(maxId, v(r, 'id'));
+      var s = Math.abs(v(r, 'frq') - t.frq) + (v(r, 'sat_id') === t.satId ? 0 : 1e6) + (v(r, 'pol') === t.pol ? 0 : 1e4);
+      if (s < score) { score = s; best = r; }
+    });
+    if (!best || maxId >= 65535) fail('Cannot add a transponder to this file.', 'Bu dosyaya transponder eklenemiyor.');
+    return setMany(db.L, 'tp', { uid: newUid--, raw: best.raw }, {
+      id: maxId + 1, sat_id: t.satId, frq: t.frq, sym: t.sym, pol: t.pol,
+      nit_pid: 0, pat_version: 0, is_scramble: 0, mark_sts: 0, emm_num: 0, pls_num: 0
+    });
+  }
+
   function serialize(db) {
     var L = db.L, satN = L.sat.nodeSize, tpN = L.tp.nodeSize, pgN = L.pg.nodeSize;
     var dataLen = db.sat.length * satN + 4 + db.tp.length * tpN + 4 + db.pg.length * pgN;
@@ -182,7 +200,7 @@
   }
 
   var api = {
-    parse: parse, serialize: serialize, get: get, set: set, setMany: setMany,
+    parse: parse, serialize: serialize, get: get, set: set, setMany: setMany, addTp: addTp,
     buildLayout: buildLayout, crc32mpeg2: crc32mpeg2, getBits: getBits, setBits: setBits,
     FAV_COUNT: FAV_COUNT
   };

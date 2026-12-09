@@ -466,6 +466,37 @@ function gotoPosition() {
     onOk: bg => { const v = +bg.querySelector('#m_pos').value; if (!(v >= 1)) return false; commit(T('Moved to position (', 'Konuma taşındı (') + v + ')', () => moveSel(v - 1)); }
   });
 }
+function addTransponder() {
+  const d = S.db, cur = S.fsat;
+  const sats = d.sat.map(r => [G('sat', r, 'id'), G('sat', r, 'name').trim()]);
+  modal({
+    title: T('Add transponder', 'Transponder ekle'), ok: T('Add', 'Ekle'),
+    body: `<div class="frm"><label>${T('Satellite', 'Uydu')}</label><select id="m_sat">${sats.map(([id, n]) => `<option value="${id}"${String(id) === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` +
+      `<label>${T('Frequency (MHz)', 'Frekans (MHz)')}</label><input type="number" id="m_frq" min="3000" max="13000" placeholder="12207">` +
+      `<label>${T('Polarization', 'Polarizasyon')}</label><select id="m_pol"><option value="0">H</option><option value="1">V</option></select>` +
+      `<label>${T('Symbol rate', 'Sembol hızı')}</label><input type="number" id="m_sym" min="1000" max="60000" value="27500"></div>` +
+      `<p class="muted">${T('This adds an empty transponder. Load the file on the device and scan it to find its channels.', 'Boş bir transponder eklenir. Kanallarını bulmak için dosyayı cihaza yükleyip bu transponderi taratın.')}</p>`,
+    onOk: bg => {
+      const t = { satId: +bg.querySelector('#m_sat').value, frq: +bg.querySelector('#m_frq').value, pol: +bg.querySelector('#m_pol').value, sym: +bg.querySelector('#m_sym').value };
+      if (!Number.isInteger(t.frq) || t.frq < 3000 || t.frq > 13000 || !Number.isInteger(t.sym) || t.sym < 1000 || t.sym > 60000) {
+        alert(T('Enter a frequency between 3000 and 13000 MHz and a symbol rate between 1000 and 60000.', 'Frekans 3000–13000 MHz, sembol hızı 1000–60000 arasında olmalı.')); return false;
+      }
+      const near = d.tp.filter(r => G('tp', r, 'sat_id') === t.satId && G('tp', r, 'pol') === t.pol && Math.abs(G('tp', r, 'frq') - t.frq) <= 20);
+      const txt = r => tpText(G('tp', r, 'id')) + ' (' + (S.maps.chPerTp.get(G('tp', r, 'id')) || 0) + T(' channels)', ' kanal)');
+      if (near.some(r => G('tp', r, 'frq') === t.frq && G('tp', r, 'sym') === t.sym)) { alert(T('This transponder is already in the list.', 'Bu transponder listede zaten var.')); return false; }
+      if (near.length && !confirm(T('Very close transponder(s) on this satellite:\n', 'Bu uyduda çok yakın transponder var:\n') + near.map(txt).join('\n') +
+        T('\n\nIf its channels have moved to the new frequency, change that frequency instead. Add a new one anyway?', '\n\nKanalları yeni frekansa taşındıysa onun frekansını değiştirmeniz daha doğru. Yine de yeni transponder eklensin mi?'))) return false;
+      let rec;
+      try { rec = Codec.addTp(d, t); } catch (e) { alert(errText(e)); return false; }
+      S.q = ''; $('#q').value = '';
+      S.sel.clear(); S.sel.add(rec.uid);
+      commit(T('Transponder added', 'Transponder eklendi'), x => x.tp.push(rec));
+      S.fsat = String(t.satId); $('#fsat').value = S.fsat; refresh();
+      const i = S.view.findIndex(r => r.uid === rec.uid);
+      if (i >= 0) { S.anchor = i; S.vt.scrollTo(i); S.vt.redraw(); }
+    }
+  });
+}
 function deleteSel() {
   if (!S.sel.size) return;
   const n = S.sel.size;
@@ -695,6 +726,7 @@ function buildToolbar() {
     h += `<span class="grp">${btn('favmenu', T('★ Favorite ▾', '★ Favori ▾'), 'sel')}${btn('rename', T('Batch rename…', 'Toplu ad…'), 'db')}${btn('sortmenu', T('Sort ▾', 'Sırala ▾'), 'db')}</span>`;
     h += `<span class="grp">${btn('csvexp', T('⇩ Export CSV ▾', '⇩ CSV\'ye aktar ▾'), 'db', '', T('CSV that opens in Excel', 'Excel ile açılabilen CSV'))}${btn('csvimp', T('⇧ Import CSV…', '⇧ CSV\'den al…'), 'db', '', T('Load an edited CSV back', 'Düzenlenmiş CSV\'yi geri yükle'))}</span>`;
   }
+  if (S.tab === 'tp') h += `<span class="grp">${btn('addtp', T('＋ Add transponder…', '＋ Transponder ekle…'), 'db')}</span>`;
   h += `<span class="grp">${btn('del', T('🗑 Delete', '🗑 Sil'), 'sel', 'danger', 'Delete')}</span><span class="info" id="tbinfo"></span>`;
   tb.innerHTML = h;
   $('#fsat') && ($('#fsat').value = S.fsat);
@@ -817,6 +849,7 @@ $('#toolbar').addEventListener('click', e => {
     case 'lock': setFlag('lck_flag', 1, T('Locked', 'Kilitlendi')); break; case 'unlock': setFlag('lck_flag', 0, T('Unlocked', 'Kilit açıldı')); break;
     case 'skip': setFlag('skp_flag', 1, T('Skip on', 'Atlama açıldı')); break; case 'unskip': setFlag('skp_flag', 0, T('Skip off', 'Atlama kapatıldı')); break;
     case 'del': deleteSel(); break;
+    case 'addtp': addTransponder(); break;
     case 'rename': findReplace(); break;
     case 'favmenu': popMenu(b, [...S.db.fav.map((n, i) => ({ label: '＋ ' + n, fn: () => setFav(i, true) })), '-', ...S.db.fav.map((n, i) => ({ label: '－ ' + n, fn: () => setFav(i, false) }))]); break;
     case 'sortmenu': popMenu(b, [...SORTS.map(so => ({ label: T(...so[0]), fn: () => permSort(so) })), '-', { label: T('Keep the current table order', 'Tablodaki sırayı kalıcı yap'), fn: permView }]); break;

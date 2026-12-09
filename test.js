@@ -53,6 +53,16 @@ assert(diff <= 5); ok('writing one field leaves neighbouring bits alone');
 assert.throws(() => Codec.parse(orig.slice(0, 1000), schema));
 const bad = new Uint8Array(orig); bad[0] = 0; assert.throws(() => Codec.parse(bad, schema), /signature/); ok('damaged files are rejected');
 
+const t = Codec.addTp(db, { satId: Codec.get(db.L, 'sat', db.sat[0], 'id'), frq: 12207, pol: 0, sym: 27500 });
+const added = Codec.parse(Codec.serialize(Object.assign({}, db, { tp: db.tp.concat(t) })), schema);
+const last = k => Codec.get(added.L, 'tp', added.tp[added.tp.length - 1], k);
+assert(added.crcOk);
+assert.strictEqual(added.tp.length, db.tp.length + 1);
+assert.strictEqual(added.pg.length, db.pg.length);
+assert.deepStrictEqual([last('frq'), last('pol'), last('sym')], [12207, 0, 27500]);
+assert.strictEqual(last('id'), Math.max(...db.tp.map(r => Codec.get(db.L, 'tp', r, 'id'))) + 1);
+ok('added transponder survives a reload');
+
 const rows = [['a', 'b'], ['x;y,z', 'q"u'], ['ğüş', '']];
 for (const d of [';', ',']) assert.deepStrictEqual(CSV.parse('﻿' + CSV.stringify(rows, d)).rows, rows);
 ok('CSV round trip');

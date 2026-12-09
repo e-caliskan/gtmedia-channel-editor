@@ -23,7 +23,7 @@ A free, browser-based **channel list editor for GTMedia V8 Finder 2** satellite 
 - Reorder channels (drag & drop, move to position, permanent sorting)
 - Rename, batch find/replace, delete, hide, lock, skip
 - Favorite groups and their names
-- Edit satellites and transponders
+- Edit satellites and transponders, add new transponders
 - Search and multi-select filters
 - Export / import CSV (Excel)
 - Undo / redo
@@ -67,7 +67,7 @@ node serve.js your.bin # http://localhost:5173
 - Kanal sıralama (sürükle-bırak, konuma taşı, kalıcı sıralama)
 - Ad değiştirme, toplu bul/değiştir, silme, gizleme, kilitleme, atlama
 - Favori grupları ve grup adları
-- Uydu ve transponder düzenleme
+- Uydu ve transponder düzenleme, yeni transponder ekleme
 - Arama ve çoklu seçimli filtre
 - CSV (Excel) dışa / içe aktarma
 - Geri al / ileri al
