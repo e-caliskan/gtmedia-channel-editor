@@ -63,6 +63,17 @@ assert.deepStrictEqual([last('frq'), last('pol'), last('sym')], [12207, 0, 27500
 assert.strictEqual(last('id'), Math.max(...db.tp.map(r => Codec.get(db.L, 'tp', r, 'id'))) + 1);
 ok('added transponder survives a reload');
 
+const sat = Codec.addSat(db, { name: 'New Sat', deg: -30, fromId: Codec.get(db.L, 'sat', db.sat[0], 'id') });
+const withSat = Codec.parse(Codec.serialize(Object.assign({}, db, { sat: [sat].concat(db.sat) })), schema);
+const first = k => Codec.get(withSat.L, 'sat', withSat.sat[0], k);
+assert(withSat.crcOk);
+assert.strictEqual(withSat.sat.length, db.sat.length + 1);
+assert.strictEqual(first('name'), 'New Sat');
+assert.strictEqual(Codec.degrees(first('longtitude')), -30);
+assert.strictEqual(first('lnb_low'), Codec.get(db.L, 'sat', db.sat[0], 'lnb_low'));
+assert.strictEqual(withSat.pg.length, db.pg.length);
+ok('added satellite at the top of the list survives a reload');
+
 const rows = [['a', 'b'], ['x;y,z', 'q"u'], ['ğüş', '']];
 for (const d of [';', ',']) assert.deepStrictEqual(CSV.parse('﻿' + CSV.stringify(rows, d)).rows, rows);
 ok('CSV round trip');

@@ -167,6 +167,19 @@
     });
   }
 
+  /* Position is stored as degrees x 50; 0x4000 marks a western longitude. */
+  function degrees(raw) { return raw & 0x4000 ? -(raw & 0x3fff) / 50 : raw / 50; }
+  function rawPosition(deg) { return Math.round(Math.abs(deg) * 50) + (deg < 0 ? 0x4000 : 0); }
+  /* New satellite: LNB and switch settings are copied from the satellite with id fromId. */
+  function addSat(db, s) {
+    var maxId = 0, src = null;
+    db.sat.forEach(function (r) {
+      var id = get(db.L, 'sat', r, 'id'); maxId = Math.max(maxId, id); if (id === s.fromId) src = r;
+    });
+    if (!src || maxId >= 65535) fail('Cannot add a satellite to this file.', 'Bu dosyaya uydu eklenemiyor.');
+    return setMany(db.L, 'sat', { uid: newUid--, raw: src.raw }, { id: maxId + 1, name: s.name, longtitude: rawPosition(s.deg) });
+  }
+
   function serialize(db) {
     var L = db.L, satN = L.sat.nodeSize, tpN = L.tp.nodeSize, pgN = L.pg.nodeSize;
     var dataLen = db.sat.length * satN + 4 + db.tp.length * tpN + 4 + db.pg.length * pgN;
@@ -200,7 +213,7 @@
   }
 
   var api = {
-    parse: parse, serialize: serialize, get: get, set: set, setMany: setMany, addTp: addTp,
+    parse: parse, serialize: serialize, get: get, set: set, setMany: setMany, addTp: addTp, addSat: addSat, degrees: degrees,
     buildLayout: buildLayout, crc32mpeg2: crc32mpeg2, getBits: getBits, setBits: setBits,
     FAV_COUNT: FAV_COUNT
   };

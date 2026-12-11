@@ -29,7 +29,7 @@ const LABEL = {
   pmt_pid: ['PMT PID', 'PMT PID'], id: ['ID', 'ID'], sat_id: ['Satellite ID', 'Uydu ID'], tp_id: ['TP ID', 'TP ID'],
   default_order: ['Default order', 'Varsayılan sıra'], audio_channel: ['Audio channel no', 'Ses kanal no'], audio_ch_num: ['Audio count', 'Ses sayısı'],
   is_audio_channel_modify: ['Audio channel changed', 'Ses kanalı değişti'], plp_id: ['PLP ID', 'PLP ID'], plp_index: ['PLP index', 'PLP sırası'],
-  ecm_num: ['ECM count', 'ECM sayısı'], bq_flag: ['BQ flag', 'BQ bayrağı'], longtitude: ['Position (raw; /50 = degrees)', 'Konum (ham; /50 = derece)'],
+  ecm_num: ['ECM count', 'ECM sayısı'], bq_flag: ['BQ flag', 'BQ bayrağı'], longtitude: ['Position (raw: degrees×50, +16384 = West)', 'Konum (ham: derece×50, +16384 = Batı)'],
   lnb_type: ['LNB type', 'LNB türü'], lnb_low: ['LNB low (MHz)', 'LNB alt (MHz)'], lnb_high: ['LNB high (MHz)', 'LNB üst (MHz)'], '22K': ['22 kHz', '22 kHz'],
   v12: ['12V', '12V'], diseqc_type: ['DiSEqC', 'DiSEqC'], diseqc_port: ['DiSEqC port', 'DiSEqC portu'], diseqc11_type: ['DiSEqC 1.1', 'DiSEqC 1.1'],
   'diseqc_port1.1': ['DiSEqC 1.1 port', 'DiSEqC 1.1 portu'], lnb_power: ['LNB power', 'LNB gücü'], motor_type: ['Motor', 'Motor'], tuner_index: ['Tuner', 'Tuner'],
@@ -209,7 +209,7 @@ const COLS = {
     { k: 'chk', w: '34px', t: '' },
     { k: 'no', w: '56px', t: '#', sv: r => r.idx },
     { k: 'name', w: 'minmax(200px,2fr)', t: ['Satellite name', 'Uydu adı'], sv: r => r.name },
-    { k: 'lng', w: '110px', t: ['Position', 'Konum'], sv: r => r.lng },
+    { k: 'lng', w: '110px', t: ['Position', 'Konum'], sv: r => Codec.degrees(r.lng) },
     { k: 'lnb', w: '150px', t: 'LNB', sv: r => r.low },
     { k: 'ntp', w: '90px', t: ['TP count', 'TP sayısı'], sv: r => r.ntp },
     { k: 'nch', w: '90px', t: ['Channels', 'Kanal'], sv: r => r.nch }
@@ -314,9 +314,9 @@ function toggleFilterPanel(anchor) {
   const outside = e => { if (m.contains(e.target) || anchor.contains(e.target)) return; document.removeEventListener('mousedown', outside, true); closeMenu(); };
   setTimeout(() => document.addEventListener('mousedown', outside, true), 0);
 }
-// Channels move only in the unfiltered list; transponders may also be moved within one satellite.
+// Channels move only in the unfiltered list; satellites freely; transponders also within one satellite.
 const canReorder = () => S.q === '' && !S.sort[S.tab] &&
-  ((S.tab === 'pg' && S.ftypes.size === 0 && S.fsat === 'all') || S.tab === 'tp');
+  ((S.tab === 'pg' && S.ftypes.size === 0 && S.fsat === 'all') || S.tab === 'tp' || S.tab === 'sat');
 const inScope = r => S.tab !== 'tp' || S.fsat === 'all' || String(G('tp', r, 'sat_id')) === S.fsat;
 /* Reorder the records in scope among their own slots; all others stay where they are. */
 function rearrange(d, fn) {
@@ -347,7 +347,7 @@ function VTable(host) {
         const ch = favChips(r.fav), fn = i => esc((S.db.fav[i] || 'fav' + (i + 1)).slice(0, 8));
         return `<div>${ch.slice(0, 2).map(i => `<span class="badge fav">${fn(i)}</span>`).join('')}${ch.length > 2 ? `<span class="badge">+${ch.length - 2}</span>` : ''}</div>`;
       }
-      case 'lng': return `<div>${(r.lng / 50).toFixed(1)}° <span class="muted">(${r.lng})</span></div>`;
+      case 'lng': { const d = Codec.degrees(r.lng); return `<div>${Math.abs(d).toFixed(1)}° ${d < 0 ? T('W', 'B') : T('E', 'D')}</div>`; }
       case 'lnb': return `<div>${r.low} / ${r.high}</div>`;
       case 'ntp': return `<div>${r.ntp}</div>`;
       case 'nch': return `<div>${r.nch}</div>`;
@@ -507,6 +507,30 @@ function addTransponder() {
     }
   });
 }
+function addSatellite() {
+  const d = S.db, sats = d.sat.map(r => [G('sat', r, 'id'), G('sat', r, 'name').trim()]);
+  const picked = d.sat.find(r => S.sel.has(r.uid)), from = picked ? G('sat', picked, 'id') : sats[0] && sats[0][0];
+  modal({
+    title: T('Add satellite', 'Uydu ekle'), ok: T('Add', 'Ekle'),
+    body: `<div class="frm"><label>${T('Name', 'Ad')}</label><input type="text" id="m_sname" maxlength="${d.L.sat.f.name.size / 16}">` +
+      `<label>${T('Position (degrees)', 'Konum (derece)')}</label><input type="number" id="m_deg" min="0" max="180" step="0.1" placeholder="42">` +
+      `<label>${T('Direction', 'Yön')}</label><select id="m_dir"><option value="1">${T('East', 'Doğu')}</option><option value="-1">${T('West', 'Batı')}</option></select>` +
+      `<label>${T('Copy LNB settings from', 'LNB ayarlarını şuradan kopyala')}</label><select id="m_from">${sats.map(([id, n]) => `<option value="${id}"${id === from ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` +
+      `<p class="muted">${T('The satellite is added without transponders. Add them on the Transponders tab.', 'Uydu transpondersiz eklenir. Transponderlerini Transponderler sekmesinden ekleyin.')}</p>`,
+    onOk: bg => {
+      const name = bg.querySelector('#m_sname').value.trim(), raw = bg.querySelector('#m_deg').value, deg = +raw;
+      if (!name || raw === '' || !(deg >= 0 && deg <= 180)) { alert(T('Enter a name and a position between 0 and 180 degrees.', 'Bir ad ve 0–180 derece arasında bir konum girin.')); return false; }
+      if (sats.some(([, n]) => fold(n) === fold(name))) { alert(T('A satellite with this name is already in the list.', 'Bu adda bir uydu listede zaten var.')); return false; }
+      let rec;
+      try { rec = Codec.addSat(d, { name, deg: deg * +bg.querySelector('#m_dir').value, fromId: +bg.querySelector('#m_from').value }); } catch (e) { alert(errText(e)); return false; }
+      S.q = ''; $('#q').value = ''; S.sort.sat = null;
+      S.sel.clear(); S.sel.add(rec.uid);
+      commit(T('Satellite added', 'Uydu eklendi'), x => x.sat.push(rec));
+      const i = S.view.findIndex(r => r.uid === rec.uid);
+      if (i >= 0) { S.anchor = i; S.vt.scrollTo(i); S.vt.redraw(); }
+    }
+  });
+}
 function deleteSel() {
   if (!S.sel.size) return;
   const n = S.sel.size;
@@ -590,6 +614,12 @@ const TP_SORTS = [
   [['By frequency (low → high)', 'Frekansa göre (küçük → büyük)'], (a, b) => collator.compare(a.sat, b.sat) || (a.frq - b.frq) || (a.polv - b.polv)],
   [['By frequency (high → low)', 'Frekansa göre (büyük → küçük)'], (a, b) => collator.compare(a.sat, b.sat) || (b.frq - a.frq) || (a.polv - b.polv)],
   [['By polarization, frequency', 'Polarizasyon, frekansa göre'], (a, b) => collator.compare(a.sat, b.sat) || (a.polv - b.polv) || (a.frq - b.frq)]
+];
+const SAT_SORTS = [
+  [['By name (A → Z)', 'Ada göre (A → Z)'], (a, b) => collator.compare(a.name, b.name)],
+  [['By name (Z → A)', 'Ada göre (Z → A)'], (a, b) => collator.compare(b.name, a.name)],
+  [['By position (west → east)', 'Konuma göre (batı → doğu)'], (a, b) => Codec.degrees(a.lng) - Codec.degrees(b.lng)],
+  [['By position (east → west)', 'Konuma göre (doğu → batı)'], (a, b) => Codec.degrees(b.lng) - Codec.degrees(a.lng)]
 ];
 const applyRank = (d, rank) => rearrange(d, list => list.slice().sort((a, b) => rank.get(a.uid) - rank.get(b.uid)));
 function permSort([names, cmp]) {
@@ -744,6 +774,7 @@ function buildToolbar() {
     h += `<span class="grp">${btn('favmenu', T('★ Favorite ▾', '★ Favori ▾'), 'sel')}${btn('rename', T('Batch rename…', 'Toplu ad…'), 'db')}${btn('sortmenu', T('Sort ▾', 'Sırala ▾'), 'db')}</span>`;
     h += `<span class="grp">${btn('csvexp', T('⇩ Export CSV ▾', '⇩ CSV\'ye aktar ▾'), 'db', '', T('CSV that opens in Excel', 'Excel ile açılabilen CSV'))}${btn('csvimp', T('⇧ Import CSV…', '⇧ CSV\'den al…'), 'db', '', T('Load an edited CSV back', 'Düzenlenmiş CSV\'yi geri yükle'))}</span>`;
   }
+  if (S.tab === 'sat') h += moveButtons() + `<span class="grp">${btn('sortmenu', T('Sort ▾', 'Sırala ▾'), 'db')}</span><span class="grp">${btn('addsat', T('＋ Add satellite…', '＋ Uydu ekle…'), 'db')}</span>`;
   if (S.tab === 'tp') h += moveButtons() + `<span class="grp">${btn('sortmenu', T('Sort ▾', 'Sırala ▾'), 'db')}</span>`;
   if (S.tab === 'tp') h += `<span class="grp">${btn('addtp', T('＋ Add transponder…', '＋ Transponder ekle…'), 'db')}</span>`;
   h += `<span class="grp">${btn('del', T('🗑 Delete', '🗑 Sil'), 'sel', 'danger', 'Delete')}</span><span class="info" id="tbinfo"></span>`;
@@ -869,9 +900,10 @@ $('#toolbar').addEventListener('click', e => {
     case 'skip': setFlag('skp_flag', 1, T('Skip on', 'Atlama açıldı')); break; case 'unskip': setFlag('skp_flag', 0, T('Skip off', 'Atlama kapatıldı')); break;
     case 'del': deleteSel(); break;
     case 'addtp': addTransponder(); break;
+    case 'addsat': addSatellite(); break;
     case 'rename': findReplace(); break;
     case 'favmenu': popMenu(b, [...S.db.fav.map((n, i) => ({ label: '＋ ' + n, fn: () => setFav(i, true) })), '-', ...S.db.fav.map((n, i) => ({ label: '－ ' + n, fn: () => setFav(i, false) }))]); break;
-    case 'sortmenu': popMenu(b, [...(S.tab === 'tp' ? TP_SORTS : SORTS).map(so => ({ label: T(...so[0]), fn: () => permSort(so) })), '-', { label: T('Keep the current table order', 'Tablodaki sırayı kalıcı yap'), fn: permView }]); break;
+    case 'sortmenu': popMenu(b, [...({ pg: SORTS, tp: TP_SORTS, sat: SAT_SORTS })[S.tab].map(so => ({ label: T(...so[0]), fn: () => permSort(so) })), '-', { label: T('Keep the current table order', 'Tablodaki sırayı kalıcı yap'), fn: permView }]); break;
     case 'csvexp': popMenu(b, [{ label: T('All channels (', 'Tüm kanallar (') + S.db.pg.length + ')', fn: () => exportCsv('all') }, { label: T('Channels in view (', 'Görünümdeki kanallar (') + S.view.length + ')', fn: () => exportCsv('view') }]); break;
     case 'csvimp': csvIn.click(); break;
     case 'filter': toggleFilterPanel(b); break;
@@ -904,7 +936,7 @@ addEventListener('keydown', e => {
   if (S.tab === 'fav') return;
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); S.view.forEach(r => S.sel.add(r.uid)); selChanged(); return; }
   if (e.key === 'Delete') { e.preventDefault(); deleteSel(); return; }
-  if (e.altKey && S.tab !== 'sat') {
+  if (e.altKey) {
     if (e.key === 'ArrowUp') { e.preventDefault(); stepMove(-1); } else if (e.key === 'ArrowDown') { e.preventDefault(); stepMove(1); }
     else if (e.key === 'Home') { e.preventDefault(); moveEdge(true); } else if (e.key === 'End') { e.preventDefault(); moveEdge(false); }
     return;
